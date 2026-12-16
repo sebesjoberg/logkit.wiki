@@ -14,3 +14,4 @@ the backend endpoint that receives browser logs, and ships lint rules for messag
 - [[Backend Endpoint]]: the wire format and how to receive it safely.
 - [[Browser and Server]]: what differs between runtimes.
 - [[Lint Rules]]: rules for message templates, for ESLint and oxlint.
+- [[Releasing]]: how a new version is cut, for maintainers.
