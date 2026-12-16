@@ -12,7 +12,7 @@ the backend endpoint that receives browser logs, and ships lint rules for messag
 - [[Writing a Sink]]: a function sink, the lifecycle, a batched sink for your own backend.
 - [[Context and Redaction]]: properties for every record with `context` and `with()`, and hiding values with
   `redact`.
-- [[Tracing]]: `traceparent` on `fetch` and logging failed requests.
+- [[Tracing]]: `traceparent` on `fetch`, client spans, and logging failed requests.
 
 ## Recipes
 
@@ -20,6 +20,8 @@ Complete endpoints that receive the browser's batches at `POST /api/logs`.
 
 - [[Express|Recipe Express]]: TypeScript with `parseLogBatch`.
 - [[Hono|Recipe Hono]]: TypeScript with `parseLogBatch`, on Node and other runtimes.
+- [[Fastify|Recipe Fastify]]: TypeScript with `parseLogBatch` and a route `bodyLimit`.
+- [[Next.js|Recipe Next.js]]: an App Router route handler that caps the body while reading it.
 - [[ASP.NET Core|Recipe ASP.NET Core]]: a minimal API in C# that logs through `ILogger`.
 
 ## Reference

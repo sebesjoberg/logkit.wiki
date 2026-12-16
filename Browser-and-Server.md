@@ -33,10 +33,7 @@ import { createLogger, getConsoleSink, getHttpSink } from "@sebesjoberg/logkit";
 
 export const logger = createLogger({
   category: "worker",
-  sinks: [
-    getConsoleSink(),
-    { sink: getHttpSink({ url: "https://logs.example/api/logs" }), minLevel: "warn" },
-  ],
+  sinks: [getConsoleSink(), { sink: getHttpSink({ url: "https://logs.example/api/logs" }), minLevel: "warn" }],
 });
 
 logger.info("Started with {Workers} workers", { Workers: 4 });

@@ -18,7 +18,10 @@ it handles one is not handed back to that sink.
 ## Lifecycle
 
 If the sink holds records or resources, give the function a `flush` and a `dispose`. The root logger's `flush()`
-and `dispose()` call the ones that are there.
+and `dispose()` call the ones that are there. `flush` returns a promise and the logger awaits it; `dispose` is
+synchronous, and the logger's `dispose()` awaits `flush` before it calls it. What `dispose` does with records
+that are still held when it is called without a flush is the sink's choice: the one below discards them, and a
+sink made with `createBatchingSink` sends them once without waiting.
 
 ```ts
 import type { FlushableSink, LogRecord } from "@sebesjoberg/logkit";
@@ -73,6 +76,10 @@ an `Error` becomes `{ name, message, stack?, cause? }`, cycles become `"[Circula
 Both take the `limits` of the HTTP sink as a second argument; see [[Sinks]].
 
 The sink that `createBatchingSink` returns has `flush()` and `dispose()`, as the built-in network sinks do.
+`flush()` resolves when everything queued is delivered or, after the last try, discarded. `dispose()` does not
+discard the queue: it hands each queued batch, and a batch waiting to be retried, to `sendOnPageHide` (or to
+`send` when there is none) once, without waiting for the answer and without a retry, then stops the timers and
+page listeners. Records written afterwards are discarded.
 
 ## Types
 

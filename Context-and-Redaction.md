@@ -113,8 +113,7 @@ import { createLogger, getConsoleSink } from "@sebesjoberg/logkit";
 
 const logger = createLogger({
   redact: (key, value) => {
-    if (key.toLowerCase() === "email" && typeof value === "string")
-      return value.replace(/^[^@]+/, "***");
+    if (key.toLowerCase() === "email" && typeof value === "string") return value.replace(/^[^@]+/, "***");
     return value;
   },
   sinks: [getConsoleSink()],

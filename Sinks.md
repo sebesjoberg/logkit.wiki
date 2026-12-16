@@ -6,6 +6,7 @@
 | `getHttpSink(options)`     | `@sebesjoberg/logkit`      | Posts batches as JSON to your own backend.                   |
 | `getOtlpHttpSink(options)` | `@sebesjoberg/logkit/otlp` | Posts batches as OTLP/HTTP JSON to a collector.              |
 | `getMemorySink(options?)`  | `@sebesjoberg/logkit`      | Keeps the latest records, for tests and for an in-page view. |
+| `sampled(sink, options)`   | `@sebesjoberg/logkit`      | Wraps a sink and passes on a share of its records.           |
 
 To write your own, see [[Writing a Sink]].
 
@@ -40,11 +41,11 @@ retry, then discard and count the records.
 `12:30:01.123 WARN  [app.orders] Order 1042 is late { OrderId: 1042 }`. Properties are passed as an object; a
 caught error is passed on its own, so its stack is printed.
 
-| Option | Default | |
-| --- | --- | --- |
-| `timestamps` | on outside a browser, off in one | Local `HH:MM:SS.mmm`. |
-| `colors` | `"auto"` | `true`, `false` or `"auto"`. Auto uses `%c` styles in a browser and ANSI colours when the stream is a terminal. `NO_COLOR` turns them off; `FORCE_COLOR` turns them on, or off with `0`, and wins. |
-| `format` | | `(record) => unknown[]`: the console arguments. Replaces the layout. |
+| Option       | Default                                  |                                                                                                                                                                                                    |
+| ------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `timestamps` | `true` outside a browser, `false` in one | `true`: local time as `HH:MM:SS.mmm`. `"utc"`: UTC as `HH:MM:SS.mmmZ`; the `Z` marks it as UTC, because a time without a date or an offset reads as local. `false`: no time.                       |
+| `colors`     | `"auto"`                                 | `true`, `false` or `"auto"`. Auto uses `%c` styles in a browser and ANSI colours when the stream is a terminal. `NO_COLOR` turns them off; `FORCE_COLOR` turns them on, or off with `0`, and wins. |
+| `format`     |                                          | `(record) => unknown[]`: the console arguments. Replaces the layout.                                                                                                                               |
 
 ## HTTP
 
@@ -79,9 +80,12 @@ const sink = getHttpSink({
 - When a page is hidden or unloaded the queue is sent with `navigator.sendBeacon` as `text/plain`. If the browser
   refuses the beacon, or `headers` is set, a keepalive `fetch` is used.
 - The sink never throws into your code and never logs. Give it the plain `fetch`, not a traced one.
-- `sink.flush()` sends what is queued and never rejects. `sink.dispose()` stops the timers and page listeners and
-  discards what is queued. The root logger's `flush()` calls the first, and its `dispose()` calls both in that
-  order, so nothing queued is lost by disposing the logger.
+- `sink.flush()` sends what is queued, retries as configured and never rejects. The root logger's `flush()` calls
+  it, and its `dispose()` awaits it before it disposes the sink, so disposing the logger waits for delivery.
+- `sink.dispose()` is synchronous. It stops the timers and page listeners and sends what is still queued the way
+  it is sent when a page is hidden: one request per batch, not awaited and not retried, so a request that fails
+  loses its records. A batch that was waiting to be retried is sent once more in the same way. Records written
+  to the sink afterwards are discarded. To wait for delivery, `await sink.flush()` first or dispose the logger.
 
 The body is described in [[Backend Endpoint]].
 
@@ -128,9 +132,53 @@ sink.clear();
 `maxRecords` defaults to 100. When one more record arrives, the oldest is discarded. `records` lists them oldest
 first.
 
+## Sampling
+
+`sampled(sink, options)` wraps a sink so that it gets only a share of the `debug` and `info` records. `warn` and
+`error` records always pass. Give the wrapped sink to `createLogger` with `categories` to sample one busy
+category and leave the others whole:
+
+```ts
+import { createLogger, getConsoleSink, getHttpSink, sampled } from "@sebesjoberg/logkit";
+
+const http = getHttpSink({ url: "/api/logs" });
+
+export const logger = createLogger({
+  category: "app",
+  sinks: [
+    getConsoleSink(),
+    { sink: sampled(http, { rate: 0.05 }), categories: [["app", "poll"]] },
+    {
+      sink: http,
+      categories: [
+        ["app", "orders"],
+        ["app", "auth"],
+      ],
+    },
+  ],
+});
+```
+
+| Option   | Default             | Meaning                                                                            |
+| -------- | ------------------- | ---------------------------------------------------------------------------------- |
+| `rate`   | required            | The share that is passed on, above 0 and at most 1. `0.05` is about one in twenty. |
+| `levels` | `["debug", "info"]` | The levels that are sampled. Records of every other level always pass.             |
+| `random` | `Math.random`       | `() => number`, for tests. A record passes when it returns less than `rate`.       |
+
+- Each record is drawn on its own. Over many records the share is close to `rate`, not exactly it, and records
+  that come in a regular pattern cannot line up with the sampling so that one call site is always left out.
+- A `rate` of 0, a negative one, one above 1 or `NaN` makes `sampled` throw a `RangeError` when it is called. To
+  stop a level entirely, use `minLevel`.
+- Sampling happens in the sink, after the logger's level and category filters, the context and the redaction.
+  The record is not marked as sampled.
+- `flush()` and `dispose()` go to the wrapped sink. A sink that is listed twice, as `http` is above, is flushed
+  and disposed twice, which the built-in sinks allow.
+- `categories` only lists what a sink accepts, so the second entry has to name the categories that are not
+  sampled.
+
 ## Types
 
-`HttpSinkOptions`, `MemorySink`, `MemorySinkOptions`, `BatchingSink`, `BatchOptions`, `TransportOptions` and
+`SampledOptions`, `HttpSinkOptions`, `MemorySink`, `MemorySinkOptions`, `BatchingSink`, `BatchOptions`, `TransportOptions` and
 `SerializeLimits` are exported from `@sebesjoberg/logkit`. `OtlpHttpSinkOptions`, `OtlpMappingOptions`,
 `OtlpAttributeValue` and the request types (`OtlpLogsRequest`, `OtlpScopeLogs`, `OtlpLogRecord`, `OtlpKeyValue`,
 `OtlpAnyValue`) are exported from `@sebesjoberg/logkit/otlp`.
