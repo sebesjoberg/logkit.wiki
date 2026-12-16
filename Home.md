@@ -5,13 +5,29 @@ You log a constant message template with named values, and sinks decide where ea
 your own backend, an OTLP collector, or a function you write. It also adds W3C trace context to `fetch`, helps
 the backend endpoint that receives browser logs, and ships lint rules for message templates.
 
-## Pages
+## Guide
 
 - [[Getting Started]]: install, the `log.ts` file, levels, templates, child loggers.
 - [[Sinks]]: the built-in sinks and their options.
 - [[Writing a Sink]]: a function sink, the lifecycle, a batched sink for your own backend.
+- [[Context and Redaction]]: properties for every record with `context` and `with()`, and hiding values with
+  `redact`.
 - [[Tracing]]: `traceparent` on `fetch` and logging failed requests.
+
+## Recipes
+
+Complete endpoints that receive the browser's batches at `POST /api/logs`.
+
+- [[Express|Recipe Express]]: TypeScript with `parseLogBatch`.
+- [[Hono|Recipe Hono]]: TypeScript with `parseLogBatch`, on Node and other runtimes.
+- [[ASP.NET Core|Recipe ASP.NET Core]]: a minimal API in C# that logs through `ILogger`.
+
+## Reference
+
 - [[Backend Endpoint]]: the wire format and how to receive it safely.
 - [[Browser and Server]]: what differs between runtimes.
-- [[Lint Rules]]: rules for message templates, for ESLint and oxlint.
-- [[Releasing]]: how a new version is cut, for maintainers.
+- [[Lint Rules]]: rules for message templates and for `console` calls, for ESLint and oxlint.
+
+## Maintainers
+
+- [[Releasing]]: how a new version is cut.

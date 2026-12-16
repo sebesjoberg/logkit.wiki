@@ -9,10 +9,42 @@
 
 To write your own, see [[Writing a Sink]].
 
+## When a sink throws
+
+The other sinks still get the record and the caller never sees the error. The first failure of each sink is
+written with `console.error`, with the record's category and the error; later failures of that sink are silent.
+To handle every failure yourself, pass `onSinkError`:
+
+```ts
+import { createLogger, getConsoleSink } from "@sebesjoberg/logkit";
+import { auditSink } from "./audit-sink";
+
+let sinkFailures = 0;
+
+export const logger = createLogger({
+  sinks: [getConsoleSink(), auditSink],
+  onSinkError: (error, record) => {
+    sinkFailures++;
+    console.error("Sink failed", record.category.join("."), error);
+  },
+});
+```
+
+`onSinkError` is called for every record a sink throws on. It may throw or log without harm: what it logs goes
+to the other sinks, not back to the one that failed. The network sinks do not throw when a request fails; they
+retry, then discard and count the records.
+
 ## Console
 
-Prints `[category] message` and the properties as an object. Outside a browser the line starts with the time
-and the level.
+`getConsoleSink(options?)` writes one line per record with the console method of its level:
+`12:30:01.123 WARN  [app.orders] Order 1042 is late { OrderId: 1042 }`. Properties are passed as an object; a
+caught error is passed on its own, so its stack is printed.
+
+| Option | Default | |
+| --- | --- | --- |
+| `timestamps` | on outside a browser, off in one | Local `HH:MM:SS.mmm`. |
+| `colors` | `"auto"` | `true`, `false` or `"auto"`. Auto uses `%c` styles in a browser and ANSI colours when the stream is a terminal. `NO_COLOR` turns them off; `FORCE_COLOR` turns them on, or off with `0`, and wins. |
+| `format` | | `(record) => unknown[]`: the console arguments. Replaces the layout. |
 
 ## HTTP
 
@@ -48,7 +80,8 @@ const sink = getHttpSink({
   refuses the beacon, or `headers` is set, a keepalive `fetch` is used.
 - The sink never throws into your code and never logs. Give it the plain `fetch`, not a traced one.
 - `sink.flush()` sends what is queued and never rejects. `sink.dispose()` stops the timers and page listeners and
-  discards what is queued. The root logger's `flush()` and `dispose()` call them.
+  discards what is queued. The root logger's `flush()` calls the first, and its `dispose()` calls both in that
+  order, so nothing queued is lost by disposing the logger.
 
 The body is described in [[Backend Endpoint]].
 

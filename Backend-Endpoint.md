@@ -33,7 +33,7 @@ Everything in a batch comes from a browser you do not control.
 3. Accept `text/plain` as well as `application/json` and parse both as JSON: beacons sent on page unload are
    `text/plain`.
 4. Validate with `parseLogBatch` and answer 400 on failure. The sink retries 408 and 429 and no other 4xx
-   answer.
+   answer. One invalid record does not fail the batch: it is left out and counted.
 5. Take user, tenant and receive time from the session, never from the body, and keep client fields apart from
    them.
 6. Do not use client fields as metric labels or index keys, except `level`.
@@ -45,7 +45,10 @@ Everything in a batch comes from a browser you do not control.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { batchToOtlpLogs, parseLogBatch } from "@sebesjoberg/logkit/server";
 
-export async function handleLogs(request: IncomingMessage, response: ServerResponse): Promise<void> {
+export async function handleLogs(
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
   const session = await authenticate(request);
   const body = await readBody(request, 256 * 1024);
   if (body === undefined) return send(response, 413);
@@ -53,6 +56,7 @@ export async function handleLogs(request: IncomingMessage, response: ServerRespo
   const result = parseLogBatch(body, { maxRecords: 50 });
   if (!result.ok) return send(response, 400, result.error);
   send(response, 204);
+  if (result.rejected > 0) countInvalidRecords(result.rejected);
 
   await fetch(`${collectorUrl}/v1/logs`, {
     method: "POST",
@@ -67,22 +71,29 @@ export async function handleLogs(request: IncomingMessage, response: ServerRespo
 }
 ```
 
-`authenticate`, `readBody`, `send` and `collectorUrl` are your own. A complete relay is in
+`authenticate`, `readBody`, `send`, `countInvalidRecords` and `collectorUrl` are your own. A complete relay is in
 [logkit-demo](https://github.com/sebesjoberg/logkit-demo/blob/main/relay/server.ts).
 
-`parseLogBatch(body, limits?)` takes text or parsed JSON and returns `{ ok: true, batch }` or
+`parseLogBatch(body, limits?)` takes text or parsed JSON and returns `{ ok: true, batch, rejected }` or
 `{ ok: false, error }` with `error.code` `invalid_json`, `invalid_batch`, `too_many_records` or `invalid_record`,
 an `error.message` and, for `invalid_record`, the record's `error.index`. Unknown fields are discarded, strings
 are cut, nesting is capped and the keys `__proto__`, `constructor` and `prototype` are removed.
 
-| Limit              | Default | Meaning                                        |
-| ------------------ | ------- | ---------------------------------------------- |
-| `maxRecords`       | 100     | More records than this rejects the batch.      |
-| `maxStringLength`  | 8000    | Longer strings are cut.                        |
-| `maxDepth`         | 6       | Deeper values become `"[Truncated]"`.          |
-| `maxEntries`       | 50      | Keys per object and items per array.           |
-| `maxCategoryDepth` | 10      | Category segments kept.                        |
-| `allowedLevels`    | all     | A record with another level rejects the batch. |
+A record that is not valid (a wrong type, an unknown level, a level outside `allowedLevels`) is left out of
+`batch.records` and counted in `rejected`; the rest of the batch is kept. `rejected` is separate from
+`batch.dropped`, which the sender reports. With `invalidRecords: "reject"` the first invalid record fails the
+whole batch with `invalid_record` instead. A body that is not a batch at all, or has too many records, always
+fails.
+
+| Limit              | Default  | Meaning                                                            |
+| ------------------ | -------- | ------------------------------------------------------------------ |
+| `maxRecords`       | 100      | More records than this rejects the batch.                          |
+| `maxStringLength`  | 8000     | Longer strings are cut.                                            |
+| `maxDepth`         | 6        | Deeper values become `"[Truncated]"`.                              |
+| `maxEntries`       | 50       | Keys per object and items per array.                               |
+| `maxCategoryDepth` | 10       | Category segments kept.                                            |
+| `allowedLevels`    | all      | A record with another level is invalid.                            |
+| `invalidRecords`   | `"drop"` | `"drop"` leaves an invalid record out; `"reject"` fails the batch. |
 
 `batchToOtlpLogs(batch, { resource, attributes?, clientPrefix? })` puts the properties and the batch context
 under `clientPrefix` (default `"client."`) and sets `attributes` last, so the browser cannot replace what the
