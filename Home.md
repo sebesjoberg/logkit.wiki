@@ -31,3 +31,4 @@ Complete endpoints that receive the browser's batches at `POST /api/logs`.
 ## Maintainers
 
 - [[Releasing]]: how a new version is cut.
+- [[Stability]]: what is settled, what may change, and the path to 1.0.
