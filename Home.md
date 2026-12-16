@@ -1,1 +1,16 @@
-Welcome to the logkit wiki!
+# logkit
+
+logkit is a structured logger for TypeScript that runs in the browser and on the server and has no dependencies.
+You log a constant message template with named values, and sinks decide where each record goes: the console,
+your own backend, an OTLP collector, or a function you write. It also adds W3C trace context to `fetch`, helps
+the backend endpoint that receives browser logs, and ships lint rules for message templates.
+
+## Pages
+
+- [[Getting Started]]: install, the `log.ts` file, levels, templates, child loggers.
+- [[Sinks]]: the built-in sinks and their options.
+- [[Writing a Sink]]: a function sink, the lifecycle, a batched sink for your own backend.
+- [[Tracing]]: `traceparent` on `fetch` and logging failed requests.
+- [[Backend Endpoint]]: the wire format and how to receive it safely.
+- [[Browser and Server]]: what differs between runtimes.
+- [[Lint Rules]]: rules for message templates, for ESLint and oxlint.
