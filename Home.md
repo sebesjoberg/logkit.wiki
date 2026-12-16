@@ -24,6 +24,8 @@ Complete endpoints that receive the browser's batches at `POST /api/logs`.
 
 ## Reference
 
+- [API reference](https://sebesjoberg.github.io/logkit/): every export of the five entry points, generated from the
+  source.
 - [[Backend Endpoint]]: the wire format and how to receive it safely.
 - [[Browser and Server]]: what differs between runtimes.
 - [[Lint Rules]]: rules for message templates and for `console` calls, for ESLint and oxlint.

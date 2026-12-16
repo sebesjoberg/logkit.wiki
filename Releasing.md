@@ -4,8 +4,8 @@ published from a laptop.
 ## Steps
 
 1. In the Actions tab, run **Prepare release** and pick `patch`, `minor` or `major`. It raises the version on a
-   branch `release/vX.Y.Z`, opens a pull request `Release vX.Y.Z` with the notes since the previous release, and
-   starts the `build` check on it.
+   branch `release/vX.Y.Z` and opens a pull request `Release vX.Y.Z` with the notes since the previous release.
+   The pull request ends with a reminder of the two clicks below.
 2. On the pull request, click **Approve workflows to run**. GitHub holds workflow runs on a pull request that a
    workflow opened until a maintainer approves them, and the required `build` check comes from that run. Then
    review and merge the pull request.

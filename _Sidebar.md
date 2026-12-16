@@ -16,6 +16,7 @@
 
 **Reference**
 
+- [API reference](https://sebesjoberg.github.io/logkit/)
 - [[Backend Endpoint]]
 - [[Browser and Server]]
 - [[Lint Rules]]
